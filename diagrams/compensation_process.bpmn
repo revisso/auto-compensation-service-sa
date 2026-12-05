@@ -1,0 +1,716 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_TOBE_1" targetNamespace="http://bpmn.io/schema/bpmn" exporter="bpmn-js (https://demo.bpmn.io)" exporterVersion="18.31.1">
+  <bpmn:collaboration id="Collaboration_1">
+    <bpmn:participant id="Participant_Customer" name="Пользователь" />
+    <bpmn:participant id="Participant_Comp" name="Compensation Service" processRef="Process_Comp" />
+    <bpmn:participant id="Participant_AF" name="Antifraud Service" />
+    <bpmn:participant id="Participant_PG" name="Платёжный шлюз" />
+    <bpmn:participant id="Participant_CRM" name="CRM поддержки L2" processRef="Process_CRM" />
+    <bpmn:messageFlow id="mf_01" name="Заявка на недовоз" sourceRef="Participant_Customer" targetRef="start_comp" />
+    <bpmn:messageFlow id="mf_02" name="Отказ / статус" sourceRef="task_notify_invalid" targetRef="Participant_Customer" />
+    <bpmn:messageFlow id="mf_03" name="Уведомление о выплате" sourceRef="task_notify_ok" targetRef="Participant_Customer" />
+    <bpmn:messageFlow id="mf_04" name="Уведомление об отказе" sourceRef="task_notify_refuse" targetRef="Participant_Customer" />
+    <bpmn:messageFlow id="mf_05" name="Запрос Trust Score" sourceRef="task_scoring" targetRef="Participant_AF" />
+    <bpmn:messageFlow id="mf_06" name="Trust Score" sourceRef="Participant_AF" targetRef="task_scoring" />
+    <bpmn:messageFlow id="mf_07" name="Запрос на возврат" sourceRef="task_payout" targetRef="Participant_PG" />
+    <bpmn:messageFlow id="mf_08" name="Результат возврата" sourceRef="Participant_PG" targetRef="ev_webhook" />
+    <bpmn:messageFlow id="mf_09" name="Запрос статуса" sourceRef="task_poll" targetRef="Participant_PG" />
+    <bpmn:messageFlow id="mf_10" name="Статус платежа" sourceRef="Participant_PG" targetRef="task_poll" />
+    <bpmn:messageFlow id="mf_11" name="Заявка на разбор" sourceRef="task_send_l2" targetRef="crm_start" />
+    <bpmn:messageFlow id="mf_12" name="Решение: одобрено" sourceRef="crm_approve" targetRef="ev_l2_reply" />
+    <bpmn:messageFlow id="mf_13" name="Решение: отказ" sourceRef="crm_reject" targetRef="ev_l2_reply" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Comp" isExecutable="false">
+    <bpmn:startEvent id="start_comp" name="Получена заявка">
+      <bpmn:incoming>mf_01</bpmn:incoming>
+      <bpmn:outgoing>sf_c01</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_start_comp" />
+    </bpmn:startEvent>
+    <bpmn:task id="task_validate" name="Проверить заказ, срок и дубль">
+      <bpmn:incoming>sf_c01</bpmn:incoming>
+      <bpmn:outgoing>sf_c02</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="gw_valid" name="Заявка валидна?">
+      <bpmn:incoming>sf_c02</bpmn:incoming>
+      <bpmn:outgoing>sf_c03</bpmn:outgoing>
+      <bpmn:outgoing>sf_c05</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="task_notify_invalid" name="Вернуть статус / причину отказа">
+      <bpmn:incoming>sf_c03</bpmn:incoming>
+      <bpmn:outgoing>sf_c04</bpmn:outgoing>
+      <bpmn:outgoing>mf_02</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="end_invalid" name="Заявка не создана">
+      <bpmn:incoming>sf_c04</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:task id="task_calc" name="Рассчитать сумму и способ возврата">
+      <bpmn:incoming>sf_c05</bpmn:incoming>
+      <bpmn:outgoing>sf_c06</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="gw_auto" name="Автообработка доступна?">
+      <bpmn:incoming>sf_c06</bpmn:incoming>
+      <bpmn:outgoing>sf_c07</bpmn:outgoing>
+      <bpmn:outgoing>sf_c08</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="task_scoring" name="Запрос скоринга">
+      <bpmn:incoming>sf_c07</bpmn:incoming>
+      <bpmn:incoming>mf_06</bpmn:incoming>
+      <bpmn:outgoing>sf_c10</bpmn:outgoing>
+      <bpmn:outgoing>mf_05</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:boundaryEvent id="ev_scoring_err" name="Ошибка / таймаут 2000 мс" attachedToRef="task_scoring">
+      <bpmn:outgoing>sf_c09</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrDef_ev_scoring_err" />
+    </bpmn:boundaryEvent>
+    <bpmn:exclusiveGateway id="gw_score" name="Trust Score ≥ 60?">
+      <bpmn:incoming>sf_c10</bpmn:incoming>
+      <bpmn:outgoing>sf_c11</bpmn:outgoing>
+      <bpmn:outgoing>sf_c12</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="gw_pay_merge">
+      <bpmn:incoming>sf_c12</bpmn:incoming>
+      <bpmn:incoming>sf_c24</bpmn:incoming>
+      <bpmn:incoming>sf_c29</bpmn:incoming>
+      <bpmn:outgoing>sf_c13</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="task_payout" name="Отправить запрос на выплату">
+      <bpmn:incoming>sf_c13</bpmn:incoming>
+      <bpmn:outgoing>sf_c14</bpmn:outgoing>
+      <bpmn:outgoing>mf_07</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:eventBasedGateway id="gw_event_based" name="Ожидание результата">
+      <bpmn:incoming>sf_c14</bpmn:incoming>
+      <bpmn:outgoing>sf_c15</bpmn:outgoing>
+      <bpmn:outgoing>sf_c16</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="ev_webhook" name="Получен результат возврата">
+      <bpmn:incoming>sf_c15</bpmn:incoming>
+      <bpmn:incoming>mf_08</bpmn:incoming>
+      <bpmn:outgoing>sf_c19</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_ev_webhook" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="ev_timer" name="15 минут">
+      <bpmn:incoming>sf_c16</bpmn:incoming>
+      <bpmn:outgoing>sf_c17</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_ev_timer">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT15M</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:task id="task_poll" name="Принудительный опрос статуса платежа">
+      <bpmn:incoming>sf_c17</bpmn:incoming>
+      <bpmn:incoming>mf_10</bpmn:incoming>
+      <bpmn:outgoing>sf_c18</bpmn:outgoing>
+      <bpmn:outgoing>mf_09</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="gw_res_merge">
+      <bpmn:incoming>sf_c18</bpmn:incoming>
+      <bpmn:incoming>sf_c19</bpmn:incoming>
+      <bpmn:outgoing>sf_c20</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="gw_pay_ok" name="Возврат успешен?">
+      <bpmn:incoming>sf_c20</bpmn:incoming>
+      <bpmn:outgoing>sf_c21</bpmn:outgoing>
+      <bpmn:outgoing>sf_c23</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="task_notify_ok" name="Уведомить пользователя о выплате">
+      <bpmn:incoming>sf_c21</bpmn:incoming>
+      <bpmn:outgoing>sf_c22</bpmn:outgoing>
+      <bpmn:outgoing>mf_03</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="end_paid" name="Компенсация выплачена">
+      <bpmn:incoming>sf_c22</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="gw_retries" name="Попыток &lt; 4?">
+      <bpmn:incoming>sf_c23</bpmn:incoming>
+      <bpmn:outgoing>sf_c24</bpmn:outgoing>
+      <bpmn:outgoing>sf_c25</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="gw_manual_merge">
+      <bpmn:incoming>sf_c08</bpmn:incoming>
+      <bpmn:incoming>sf_c09</bpmn:incoming>
+      <bpmn:incoming>sf_c11</bpmn:incoming>
+      <bpmn:incoming>sf_c25</bpmn:incoming>
+      <bpmn:outgoing>sf_c26</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="task_send_l2" name="Отправить на ручной разбор">
+      <bpmn:incoming>sf_c26</bpmn:incoming>
+      <bpmn:outgoing>sf_c27</bpmn:outgoing>
+      <bpmn:outgoing>mf_11</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:intermediateCatchEvent id="ev_l2_reply" name="Получено решение L2">
+      <bpmn:incoming>sf_c27</bpmn:incoming>
+      <bpmn:incoming>mf_12</bpmn:incoming>
+      <bpmn:incoming>mf_13</bpmn:incoming>
+      <bpmn:outgoing>sf_c28</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_ev_l2_reply" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:exclusiveGateway id="gw_l2_ok" name="Оператор одобрил?">
+      <bpmn:incoming>sf_c28</bpmn:incoming>
+      <bpmn:outgoing>sf_c29</bpmn:outgoing>
+      <bpmn:outgoing>sf_c30</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="task_notify_refuse" name="Уведомить пользователя об отказе">
+      <bpmn:incoming>sf_c30</bpmn:incoming>
+      <bpmn:outgoing>sf_c31</bpmn:outgoing>
+      <bpmn:outgoing>mf_04</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="end_refused" name="В компенсации отказано">
+      <bpmn:incoming>sf_c31</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="sf_c01" sourceRef="start_comp" targetRef="task_validate" />
+    <bpmn:sequenceFlow id="sf_c02" sourceRef="task_validate" targetRef="gw_valid" />
+    <bpmn:sequenceFlow id="sf_c03" name="Нет" sourceRef="gw_valid" targetRef="task_notify_invalid" />
+    <bpmn:sequenceFlow id="sf_c04" sourceRef="task_notify_invalid" targetRef="end_invalid" />
+    <bpmn:sequenceFlow id="sf_c05" name="Да" sourceRef="gw_valid" targetRef="task_calc" />
+    <bpmn:sequenceFlow id="sf_c06" sourceRef="task_calc" targetRef="gw_auto" />
+    <bpmn:sequenceFlow id="sf_c07" name="Да" sourceRef="gw_auto" targetRef="task_scoring" />
+    <bpmn:sequenceFlow id="sf_c08" name="Нет" sourceRef="gw_auto" targetRef="gw_manual_merge" />
+    <bpmn:sequenceFlow id="sf_c09" sourceRef="ev_scoring_err" targetRef="gw_manual_merge" />
+    <bpmn:sequenceFlow id="sf_c10" sourceRef="task_scoring" targetRef="gw_score" />
+    <bpmn:sequenceFlow id="sf_c11" name="Нет (&lt; 60)" sourceRef="gw_score" targetRef="gw_manual_merge" />
+    <bpmn:sequenceFlow id="sf_c12" name="Да (≥ 60)" sourceRef="gw_score" targetRef="gw_pay_merge" />
+    <bpmn:sequenceFlow id="sf_c13" sourceRef="gw_pay_merge" targetRef="task_payout" />
+    <bpmn:sequenceFlow id="sf_c14" sourceRef="task_payout" targetRef="gw_event_based" />
+    <bpmn:sequenceFlow id="sf_c15" sourceRef="gw_event_based" targetRef="ev_webhook" />
+    <bpmn:sequenceFlow id="sf_c16" sourceRef="gw_event_based" targetRef="ev_timer" />
+    <bpmn:sequenceFlow id="sf_c17" sourceRef="ev_timer" targetRef="task_poll" />
+    <bpmn:sequenceFlow id="sf_c18" sourceRef="task_poll" targetRef="gw_res_merge" />
+    <bpmn:sequenceFlow id="sf_c19" sourceRef="ev_webhook" targetRef="gw_res_merge" />
+    <bpmn:sequenceFlow id="sf_c20" sourceRef="gw_res_merge" targetRef="gw_pay_ok" />
+    <bpmn:sequenceFlow id="sf_c21" name="Да" sourceRef="gw_pay_ok" targetRef="task_notify_ok" />
+    <bpmn:sequenceFlow id="sf_c22" sourceRef="task_notify_ok" targetRef="end_paid" />
+    <bpmn:sequenceFlow id="sf_c23" name="Нет" sourceRef="gw_pay_ok" targetRef="gw_retries" />
+    <bpmn:sequenceFlow id="sf_c24" name="Да (повтор)" sourceRef="gw_retries" targetRef="gw_pay_merge" />
+    <bpmn:sequenceFlow id="sf_c25" name="Нет (4 отказа)" sourceRef="gw_retries" targetRef="gw_manual_merge" />
+    <bpmn:sequenceFlow id="sf_c26" sourceRef="gw_manual_merge" targetRef="task_send_l2" />
+    <bpmn:sequenceFlow id="sf_c27" sourceRef="task_send_l2" targetRef="ev_l2_reply" />
+    <bpmn:sequenceFlow id="sf_c28" sourceRef="ev_l2_reply" targetRef="gw_l2_ok" />
+    <bpmn:sequenceFlow id="sf_c29" name="Да" sourceRef="gw_l2_ok" targetRef="gw_pay_merge" />
+    <bpmn:sequenceFlow id="sf_c30" name="Нет" sourceRef="gw_l2_ok" targetRef="task_notify_refuse" />
+    <bpmn:sequenceFlow id="sf_c31" sourceRef="task_notify_refuse" targetRef="end_refused" />
+  </bpmn:process>
+  <bpmn:process id="Process_CRM" isExecutable="false">
+    <bpmn:startEvent id="crm_start" name="Получена заявка">
+      <bpmn:incoming>mf_11</bpmn:incoming>
+      <bpmn:outgoing>sf_l01</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_crm_start" />
+    </bpmn:startEvent>
+    <bpmn:userTask id="crm_review" name="Рассмотреть данные и причину эскалации">
+      <bpmn:incoming>sf_l01</bpmn:incoming>
+      <bpmn:outgoing>sf_l02</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="crm_gw" name="Одобрить заявку?">
+      <bpmn:incoming>sf_l02</bpmn:incoming>
+      <bpmn:outgoing>sf_l03</bpmn:outgoing>
+      <bpmn:outgoing>sf_l05</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="crm_approve" name="Передать решение: одобрено">
+      <bpmn:incoming>sf_l03</bpmn:incoming>
+      <bpmn:outgoing>sf_l04</bpmn:outgoing>
+      <bpmn:outgoing>mf_12</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="crm_end_ok" name="Одобрено L2">
+      <bpmn:incoming>sf_l04</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="crm_reason" name="Указать причину отказа">
+      <bpmn:incoming>sf_l05</bpmn:incoming>
+      <bpmn:outgoing>sf_l06</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sendTask id="crm_reject" name="Передать решение: отказ">
+      <bpmn:incoming>sf_l06</bpmn:incoming>
+      <bpmn:outgoing>sf_l07</bpmn:outgoing>
+      <bpmn:outgoing>mf_13</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="crm_end_no" name="Отклонено L2">
+      <bpmn:incoming>sf_l07</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="sf_l01" sourceRef="crm_start" targetRef="crm_review" />
+    <bpmn:sequenceFlow id="sf_l02" sourceRef="crm_review" targetRef="crm_gw" />
+    <bpmn:sequenceFlow id="sf_l03" name="Да" sourceRef="crm_gw" targetRef="crm_approve" />
+    <bpmn:sequenceFlow id="sf_l04" sourceRef="crm_approve" targetRef="crm_end_ok" />
+    <bpmn:sequenceFlow id="sf_l05" name="Нет" sourceRef="crm_gw" targetRef="crm_reason" />
+    <bpmn:sequenceFlow id="sf_l06" sourceRef="crm_reason" targetRef="crm_reject" />
+    <bpmn:sequenceFlow id="sf_l07" sourceRef="crm_reject" targetRef="crm_end_no" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_1">
+      <bpmndi:BPMNShape id="Participant_Customer_di" bpmnElement="Participant_Customer" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="2380" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_Comp_di" bpmnElement="Participant_Comp" isHorizontal="true">
+        <dc:Bounds x="40" y="150" width="2380" height="470" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_AF_di" bpmnElement="Participant_AF" isHorizontal="true">
+        <dc:Bounds x="40" y="675" width="2380" height="55" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_PG_di" bpmnElement="Participant_PG" isHorizontal="true">
+        <dc:Bounds x="40" y="785" width="2380" height="55" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_CRM_di" bpmnElement="Participant_CRM" isHorizontal="true">
+        <dc:Bounds x="40" y="905" width="2380" height="250" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="start_comp_di" bpmnElement="start_comp">
+        <dc:Bounds x="112" y="230" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="75" y="272" width="110" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_validate_di" bpmnElement="task_validate">
+        <dc:Bounds x="205" y="213" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw_valid_di" bpmnElement="gw_valid" isMarkerVisible="true">
+        <dc:Bounds x="390" y="223" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="360" y="201" width="110" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_notify_invalid_di" bpmnElement="task_notify_invalid">
+        <dc:Bounds x="510" y="213" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_invalid_di" bpmnElement="end_invalid">
+        <dc:Bounds x="702" y="230" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="659" y="272" width="122" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_calc_di" bpmnElement="task_calc">
+        <dc:Bounds x="345" y="355" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw_auto_di" bpmnElement="gw_auto" isMarkerVisible="true">
+        <dc:Bounds x="540" y="365" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="495" y="331" width="140" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_scoring_di" bpmnElement="task_scoring">
+        <dc:Bounds x="665" y="355" width="150" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ev_scoring_err_di" bpmnElement="ev_scoring_err">
+        <dc:Bounds x="678" y="407" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="573" y="411" width="98" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw_score_di" bpmnElement="gw_score" isMarkerVisible="true">
+        <dc:Bounds x="870" y="365" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="834" y="331" width="122" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw_pay_merge_di" bpmnElement="gw_pay_merge" isMarkerVisible="true">
+        <dc:Bounds x="1005" y="365" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_payout_di" bpmnElement="task_payout">
+        <dc:Bounds x="1105" y="355" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw_event_based_di" bpmnElement="gw_event_based">
+        <dc:Bounds x="1295" y="365" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1253" y="421" width="134" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ev_webhook_di" bpmnElement="ev_webhook">
+        <dc:Bounds x="1404" y="372" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1352" y="338" width="140" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ev_timer_di" bpmnElement="ev_timer">
+        <dc:Bounds x="1302" y="230" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1280" y="208" width="80" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_poll_di" bpmnElement="task_poll">
+        <dc:Bounds x="1475" y="213" width="150" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw_res_merge_di" bpmnElement="gw_res_merge" isMarkerVisible="true">
+        <dc:Bounds x="1660" y="365" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw_pay_ok_di" bpmnElement="gw_pay_ok" isMarkerVisible="true">
+        <dc:Bounds x="1760" y="365" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1727" y="343" width="116" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_notify_ok_di" bpmnElement="task_notify_ok">
+        <dc:Bounds x="1880" y="213" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_paid_di" bpmnElement="end_paid">
+        <dc:Bounds x="2067" y="230" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2015" y="272" width="140" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw_retries_di" bpmnElement="gw_retries" isMarkerVisible="true">
+        <dc:Bounds x="1880" y="365" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1936" y="376" width="75" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw_manual_merge_di" bpmnElement="gw_manual_merge" isMarkerVisible="true">
+        <dc:Bounds x="870" y="505" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_send_l2_di" bpmnElement="task_send_l2">
+        <dc:Bounds x="985" y="495" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ev_l2_reply_di" bpmnElement="ev_l2_reply">
+        <dc:Bounds x="1279" y="512" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1230" y="478" width="134" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw_l2_ok_di" bpmnElement="gw_l2_ok" isMarkerVisible="true">
+        <dc:Bounds x="1760" y="505" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1724" y="561" width="122" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_notify_refuse_di" bpmnElement="task_notify_refuse">
+        <dc:Bounds x="2140" y="213" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_refused_di" bpmnElement="end_refused">
+        <dc:Bounds x="2332" y="230" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2280" y="272" width="140" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="crm_start_di" bpmnElement="crm_start">
+        <dc:Bounds x="1037" y="956" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1000" y="998" width="110" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="crm_review_di" bpmnElement="crm_review">
+        <dc:Bounds x="1125" y="939" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="crm_gw_di" bpmnElement="crm_gw" isMarkerVisible="true">
+        <dc:Bounds x="1310" y="949" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1277" y="927" width="116" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="crm_approve_di" bpmnElement="crm_approve">
+        <dc:Bounds x="1410" y="939" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="crm_end_ok_di" bpmnElement="crm_end_ok">
+        <dc:Bounds x="1642" y="956" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1617" y="998" width="86" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="crm_reason_di" bpmnElement="crm_reason">
+        <dc:Bounds x="1265" y="1050" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="crm_reject_di" bpmnElement="crm_reject">
+        <dc:Bounds x="1450" y="1050" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="crm_end_no_di" bpmnElement="crm_end_no">
+        <dc:Bounds x="1642" y="1067" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1614" y="1109" width="92" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="sf_c01_di" bpmnElement="sf_c01">
+        <di:waypoint x="148" y="248" />
+        <di:waypoint x="205" y="248" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c02_di" bpmnElement="sf_c02">
+        <di:waypoint x="345" y="248" />
+        <di:waypoint x="390" y="248" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c03_di" bpmnElement="sf_c03">
+        <di:waypoint x="440" y="248" />
+        <di:waypoint x="510" y="248" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="456" y="230" width="29" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c04_di" bpmnElement="sf_c04">
+        <di:waypoint x="650" y="248" />
+        <di:waypoint x="702" y="248" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c05_di" bpmnElement="sf_c05">
+        <di:waypoint x="415" y="273" />
+        <di:waypoint x="415" y="355" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="416" y="302" width="24" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c06_di" bpmnElement="sf_c06">
+        <di:waypoint x="485" y="390" />
+        <di:waypoint x="540" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c07_di" bpmnElement="sf_c07">
+        <di:waypoint x="590" y="390" />
+        <di:waypoint x="665" y="390" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="615" y="372" width="24" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c08_di" bpmnElement="sf_c08">
+        <di:waypoint x="565" y="415" />
+        <di:waypoint x="565" y="530" />
+        <di:waypoint x="870" y="530" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="534" y="457" width="29" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c09_di" bpmnElement="sf_c09">
+        <di:waypoint x="696" y="443" />
+        <di:waypoint x="696" y="518" />
+        <di:waypoint x="883" y="518" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c10_di" bpmnElement="sf_c10">
+        <di:waypoint x="815" y="390" />
+        <di:waypoint x="870" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c11_di" bpmnElement="sf_c11">
+        <di:waypoint x="895" y="415" />
+        <di:waypoint x="895" y="505" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="856" y="452" width="78" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c12_di" bpmnElement="sf_c12">
+        <di:waypoint x="920" y="390" />
+        <di:waypoint x="1005" y="390" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="927" y="372" width="71" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c13_di" bpmnElement="sf_c13">
+        <di:waypoint x="1055" y="390" />
+        <di:waypoint x="1105" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c14_di" bpmnElement="sf_c14">
+        <di:waypoint x="1245" y="390" />
+        <di:waypoint x="1295" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c15_di" bpmnElement="sf_c15">
+        <di:waypoint x="1345" y="390" />
+        <di:waypoint x="1404" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c16_di" bpmnElement="sf_c16">
+        <di:waypoint x="1320" y="365" />
+        <di:waypoint x="1320" y="266" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c17_di" bpmnElement="sf_c17">
+        <di:waypoint x="1338" y="248" />
+        <di:waypoint x="1475" y="248" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c18_di" bpmnElement="sf_c18">
+        <di:waypoint x="1625" y="248" />
+        <di:waypoint x="1685" y="248" />
+        <di:waypoint x="1685" y="365" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c19_di" bpmnElement="sf_c19">
+        <di:waypoint x="1440" y="390" />
+        <di:waypoint x="1660" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c20_di" bpmnElement="sf_c20">
+        <di:waypoint x="1710" y="390" />
+        <di:waypoint x="1760" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c21_di" bpmnElement="sf_c21">
+        <di:waypoint x="1785" y="365" />
+        <di:waypoint x="1785" y="248" />
+        <di:waypoint x="1880" y="248" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1786" y="277" width="24" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c22_di" bpmnElement="sf_c22">
+        <di:waypoint x="2020" y="248" />
+        <di:waypoint x="2067" y="248" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c23_di" bpmnElement="sf_c23">
+        <di:waypoint x="1810" y="390" />
+        <di:waypoint x="1880" y="390" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1831" y="372" width="29" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c24_di" bpmnElement="sf_c24">
+        <di:waypoint x="1905" y="365" />
+        <di:waypoint x="1905" y="318" />
+        <di:waypoint x="1030" y="318" />
+        <di:waypoint x="1030" y="365" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1388" y="300" width="85" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c25_di" bpmnElement="sf_c25">
+        <di:waypoint x="1905" y="415" />
+        <di:waypoint x="1905" y="592" />
+        <di:waypoint x="895" y="592" />
+        <di:waypoint x="895" y="555" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1852" y="552" width="106" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c26_di" bpmnElement="sf_c26">
+        <di:waypoint x="920" y="530" />
+        <di:waypoint x="985" y="530" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c27_di" bpmnElement="sf_c27">
+        <di:waypoint x="1125" y="530" />
+        <di:waypoint x="1279" y="530" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c28_di" bpmnElement="sf_c28">
+        <di:waypoint x="1315" y="530" />
+        <di:waypoint x="1760" y="530" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c29_di" bpmnElement="sf_c29">
+        <di:waypoint x="1785" y="505" />
+        <di:waypoint x="1785" y="460" />
+        <di:waypoint x="1030" y="460" />
+        <di:waypoint x="1030" y="415" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1786" y="472" width="24" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c30_di" bpmnElement="sf_c30">
+        <di:waypoint x="1810" y="530" />
+        <di:waypoint x="2210" y="530" />
+        <di:waypoint x="2210" y="283" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1936" y="512" width="29" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_c31_di" bpmnElement="sf_c31">
+        <di:waypoint x="2280" y="248" />
+        <di:waypoint x="2332" y="248" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_l01_di" bpmnElement="sf_l01">
+        <di:waypoint x="1073" y="974" />
+        <di:waypoint x="1125" y="974" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_l02_di" bpmnElement="sf_l02">
+        <di:waypoint x="1265" y="974" />
+        <di:waypoint x="1310" y="974" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_l03_di" bpmnElement="sf_l03">
+        <di:waypoint x="1360" y="974" />
+        <di:waypoint x="1410" y="974" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1373" y="956" width="24" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_l04_di" bpmnElement="sf_l04">
+        <di:waypoint x="1550" y="974" />
+        <di:waypoint x="1642" y="974" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_l05_di" bpmnElement="sf_l05">
+        <di:waypoint x="1335" y="999" />
+        <di:waypoint x="1335" y="1050" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1334" y="1012" width="29" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_l06_di" bpmnElement="sf_l06">
+        <di:waypoint x="1405" y="1085" />
+        <di:waypoint x="1450" y="1085" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sf_l07_di" bpmnElement="sf_l07">
+        <di:waypoint x="1590" y="1085" />
+        <di:waypoint x="1642" y="1085" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="mf_01_di" bpmnElement="mf_01">
+        <di:waypoint x="130" y="100" />
+        <di:waypoint x="130" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="67" y="117" width="127" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="mf_02_di" bpmnElement="mf_02">
+        <di:waypoint x="580" y="213" />
+        <di:waypoint x="580" y="100" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="527" y="117" width="106" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="mf_03_di" bpmnElement="mf_03">
+        <di:waypoint x="1950" y="213" />
+        <di:waypoint x="1950" y="100" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1873" y="117" width="155" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="mf_04_di" bpmnElement="mf_04">
+        <di:waypoint x="2210" y="213" />
+        <di:waypoint x="2210" y="100" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2133" y="117" width="155" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="mf_05_di" bpmnElement="mf_05">
+        <di:waypoint x="748" y="425" />
+        <di:waypoint x="748" y="675" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="681" y="570" width="134" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="mf_06_di" bpmnElement="mf_06">
+        <di:waypoint x="800" y="675" />
+        <di:waypoint x="800" y="425" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="758" y="640" width="85" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="mf_07_di" bpmnElement="mf_07">
+        <di:waypoint x="1175" y="425" />
+        <di:waypoint x="1175" y="785" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1112" y="640" width="127" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="mf_08_di" bpmnElement="mf_08">
+        <di:waypoint x="1422" y="785" />
+        <di:waypoint x="1422" y="408" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1355" y="750" width="134" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="mf_09_di" bpmnElement="mf_09">
+        <di:waypoint x="1513" y="283" />
+        <di:waypoint x="1513" y="785" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1459" y="640" width="106" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="mf_10_di" bpmnElement="mf_10">
+        <di:waypoint x="1588" y="785" />
+        <di:waypoint x="1588" y="283" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1534" y="750" width="106" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="mf_11_di" bpmnElement="mf_11">
+        <di:waypoint x="1055" y="565" />
+        <di:waypoint x="1055" y="956" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="995" y="640" width="120" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="mf_12_di" bpmnElement="mf_12">
+        <di:waypoint x="1445" y="939" />
+        <di:waypoint x="1445" y="885" />
+        <di:waypoint x="1293" y="885" />
+        <di:waypoint x="1293" y="548" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1307" y="867" width="127" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="mf_13_di" bpmnElement="mf_13">
+        <di:waypoint x="1576" y="1050" />
+        <di:waypoint x="1576" y="862" />
+        <di:waypoint x="1305" y="862" />
+        <di:waypoint x="1305" y="548" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1402" y="844" width="106" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
