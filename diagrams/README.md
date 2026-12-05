@@ -8,6 +8,6 @@
 
 ## TO-BE: автоматическая компенсация
 Проверка заявки, антифрод-скоринг, возврат через платёжный шлюз и ручной разбор в L2.
-Источник: [compensation_process.bpmn](compensation_process.bpmn)
+Источник: [to-be-compensation.bpmn](to-be-compensation.bpmn)
 
-![TO-BE](compensation_process.svg)
+![TO-BE](to-be-compensation.svg)
