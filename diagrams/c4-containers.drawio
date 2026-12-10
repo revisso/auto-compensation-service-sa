@@ -1,0 +1,310 @@
+<mxGraphModel background="#ffffff" dx="1700" dy="1150" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2580" pageHeight="1260" math="0" shadow="0">
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+
+    <mxCell id="title_l2" value="&lt;font style=&quot;font-size: 18px;&quot;&gt;&lt;b&gt;C4 Level 2 (Containers) — Auto-Refund &amp;amp; Compensation Engine&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size: 12px; color: #475569;&quot;&gt;Контейнеры внутри границы системы, PostgreSQL + Outbox Relay (ADR-003), Apache Kafka с топиками и внешние интеграции&lt;/font&gt;" style="text;html=1;align=left;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="50" y="10" width="920" height="45" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="person_customer" value="&lt;b&gt;Пользователь&lt;/b&gt;&lt;br&gt;[Person]&lt;br&gt;&lt;br&gt;Клиент доставки еды" style="shape=mxgraph.c4.person2;whiteSpace=wrap;html=1;fillColor=#08427B;strokeColor=#052E56;fontColor=#FFFFFF;fontSize=11;align=center;spacingTop=14;spacingLeft=10;spacingRight=10;" vertex="1" parent="1">
+      <mxGeometry x="50" y="110" width="175" height="135" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="ext_mobile" value="&lt;b&gt;Mobile App&lt;/b&gt;&lt;br&gt;[External Container: iOS / Android]&lt;br&gt;&lt;br&gt;Форма заявки, опрос GET статуса, приём push" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#64748B;strokeColor=#475569;fontColor=#FFFFFF;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="1">
+      <mxGeometry x="320" y="128" width="225" height="100" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="ext_apigw" value="&lt;b&gt;API Gateway&lt;/b&gt;&lt;br&gt;[External Container: Gateway]&lt;br&gt;&lt;br&gt;TLS, проверка JWT, X-User-ID, deadline 1 000 / 500 мс" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#64748B;strokeColor=#475569;fontColor=#FFFFFF;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="1">
+      <mxGeometry x="665" y="128" width="235" height="100" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="ext_s3" value="&lt;b&gt;Object Storage (S3 / MinIO)&lt;/b&gt;&lt;br&gt;[External System · v2 / Could]&lt;br&gt;&lt;br&gt;Presigned URL и фото для QUALITY_ISSUE (в v1 не требуется, BR-04)" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;strokeWidth=2;fillColor=#E2E8F0;strokeColor=#64748B;fontColor=#334155;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="1">
+      <mxGeometry x="50" y="310" width="240" height="110" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="ext_order" value="&lt;b&gt;Order Service&lt;/b&gt;&lt;br&gt;[External System]&lt;br&gt;&lt;br&gt;Статус DELIVERED, срок 24 ч, состав чека, скидки и оплата (FR-05)" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#64748B;strokeColor=#475569;fontColor=#FFFFFF;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="1">
+      <mxGeometry x="50" y="495" width="240" height="120" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="boundary_comp" value="&lt;b&gt;Auto-Refund &amp;amp; Compensation Engine&lt;/b&gt; [Software System Boundary]" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;strokeColor=#0B4884;strokeWidth=2;fillColor=#F0F7FF;fontColor=#0B4884;fontSize=12;align=right;verticalAlign=bottom;spacingRight=16;spacingBottom=10;" vertex="1" parent="1">
+      <mxGeometry x="485" y="310" width="850" height="480" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="c_api" value="&lt;b&gt;Compensation API&lt;/b&gt;&lt;br&gt;[Container: Backend REST Service]&lt;br&gt;&lt;br&gt;POST/GET /api/v1/claims (SLA &amp;lt;= 450 мс),&#xa;решение L2, HMAC-вебхук,&#xa;проверки DR-01–DR-04, пилот (BR-19)" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#FFFFFF;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="boundary_comp">
+      <mxGeometry x="35" y="38" width="285" height="145" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="c_db" value="&lt;b&gt;PostgreSQL (claims_db)&lt;/b&gt;&lt;br&gt;[Container: PostgreSQL 16]&lt;br&gt;&lt;br&gt;claims, claim_items, payout_transactions,&#xa;compensation_rules, claim_status_history,&#xa;monthly_budgets, outbox_events" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#FFFFFF;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="boundary_comp">
+      <mxGeometry x="525" y="20" width="290" height="155" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="c_workers" value="&lt;b&gt;Background &amp;amp; Payout Workers&lt;/b&gt;&lt;br&gt;[Container: Worker Service]&lt;br&gt;&lt;br&gt;VALIDATION, расчёт, резерв бюджета (BR-16),&#xa;SCORING (ADR-001/005), Воркер повторов (4x),&#xa;Воркер сверки (15 мин), FL-02 consumer (v2)" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#FFFFFF;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="boundary_comp">
+      <mxGeometry x="35" y="255" width="285" height="155" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="c_outbox" value="&lt;b&gt;Outbox Relay&lt;/b&gt;&lt;br&gt;[Container: Polling Worker · ADR-003]&lt;br&gt;&lt;br&gt;Опрос outbox_events каждые 500 мс&#xa;(WHERE processed_at IS NULL,&#xa;FOR UPDATE SKIP LOCKED)" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#FFFFFF;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="boundary_comp">
+      <mxGeometry x="525" y="260" width="290" height="145" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="boundary_kafka" value="&lt;b&gt;Apache Kafka&lt;/b&gt; [Shared Event Bus · At-least-once]" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;strokeColor=#475569;strokeWidth=2;fillColor=#F8FAFC;fontColor=#334155;fontSize=12;align=right;verticalAlign=bottom;spacingRight=12;spacingBottom=10;" vertex="1" parent="1">
+      <mxGeometry x="1525" y="315" width="335" height="475" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="t_push" value="&lt;b&gt;notifications.user.push.v1&lt;/b&gt;&lt;br&gt;[Kafka Topic · key: user_id]&lt;br&gt;&lt;br&gt;Push о выплате и отказе (T-03, T-10, T-16, T-17), .dlq" style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=#0F766E;strokeColor=#115E59;fontColor=#FFFFFF;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="boundary_kafka">
+      <mxGeometry x="25" y="35" width="285" height="90" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="t_esc" value="&lt;b&gt;support.escalation.created.v1&lt;/b&gt;&lt;br&gt;[Kafka Topic · key: order_id]&lt;br&gt;&lt;br&gt;Эскалация MANUAL_REVIEW + priority (ADR-005), .dlq" style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=#0F766E;strokeColor=#115E59;fontColor=#FFFFFF;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="boundary_kafka">
+      <mxGeometry x="25" y="170" width="285" height="90" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="t_delay" value="&lt;b&gt;logistics.delivery.delayed.v1&lt;/b&gt;&lt;br&gt;[Kafka Topic · v2 / Should · key: order_id]&lt;br&gt;&lt;br&gt;Событие опоздания &amp;gt; 30 мин (FL-02), .dlq" style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;strokeWidth=2;fillColor=#CCFBF1;strokeColor=#0F766E;fontColor=#134E4A;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="boundary_kafka">
+      <mxGeometry x="25" y="305" width="285" height="95" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="ext_notifications" value="&lt;b&gt;Notification Service&lt;/b&gt;&lt;br&gt;[External System]&lt;br&gt;&lt;br&gt;Читает push-топик, дедуп по event_id, отправка клиенту" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#64748B;strokeColor=#475569;fontColor=#FFFFFF;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="1">
+      <mxGeometry x="2005" y="345" width="240" height="100" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="ext_crm" value="&lt;b&gt;Support CRM (L2)&lt;/b&gt;&lt;br&gt;[External System]&lt;br&gt;&lt;br&gt;Создаёт тикет по эскалации, отправляет решение L2" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#64748B;strokeColor=#475569;fontColor=#FFFFFF;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="1">
+      <mxGeometry x="2005" y="480" width="240" height="100" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="person_l2" value="&lt;b&gt;Оператор поддержки L2&lt;/b&gt;&lt;br&gt;[Person]&lt;br&gt;&lt;br&gt;Разбор MANUAL_REVIEW и аудит 5%" style="shape=mxgraph.c4.person2;whiteSpace=wrap;html=1;fillColor=#08427B;strokeColor=#052E56;fontColor=#FFFFFF;fontSize=11;align=center;spacingTop=14;spacingLeft=10;spacingRight=10;" vertex="1" parent="1">
+      <mxGeometry x="2350" y="460" width="175" height="140" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="ext_logistics" value="&lt;b&gt;Logistics Service&lt;/b&gt;&lt;br&gt;[External System · v2 / Should]&lt;br&gt;&lt;br&gt;Источник событий опоздания &amp;gt; 30 мин (FL-02, Q-20)" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;strokeWidth=2;fillColor=#E2E8F0;strokeColor=#64748B;fontColor=#334155;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="1">
+      <mxGeometry x="2005" y="615" width="240" height="105" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="ext_antifraud" value="&lt;b&gt;Antifraud Service&lt;/b&gt;&lt;br&gt;[External System]&lt;br&gt;&lt;br&gt;POST /internal/v1/scoring, Trust Score, таймаут 2 000 мс, Circuit Breaker" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#64748B;strokeColor=#475569;fontColor=#FFFFFF;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="1">
+      <mxGeometry x="135" y="965" width="250" height="110" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="ext_payment" value="&lt;b&gt;Payment Service (Платёжный шлюз)&lt;/b&gt;&lt;br&gt;[External System]&lt;br&gt;&lt;br&gt;POST /v1/refunds (202), опрос 15 мин, signed HMAC вебхук" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#64748B;strokeColor=#475569;fontColor=#FFFFFF;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="1">
+      <mxGeometry x="460" y="965" width="265" height="110" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="ext_loyalty" value="&lt;b&gt;Loyalty Service&lt;/b&gt;&lt;br&gt;[External System]&lt;br&gt;&lt;br&gt;Начисление баллов 1:1 при сплит/бонусной оплате (BR-09, BR-10)" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#64748B;strokeColor=#475569;fontColor=#FFFFFF;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="1">
+      <mxGeometry x="800" y="965" width="245" height="110" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="ext_promo" value="&lt;b&gt;Promo Service&lt;/b&gt;&lt;br&gt;[External System · v2 / Should]&lt;br&gt;&lt;br&gt;Промокод 10% до 1 000 ₽ за опоздание (BR-26, без Claim)" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;strokeWidth=2;fillColor=#E2E8F0;strokeColor=#64748B;fontColor=#334155;fontSize=11;align=center;spacingLeft=10;spacingRight=10;" vertex="1" parent="1">
+      <mxGeometry x="1200" y="965" width="245" height="110" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="e_cust_mob" value="Заявка / статус" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;fontColor=#1E293B;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="person_customer" target="ext_mobile">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="e_mob_gw" value="POST/GET&#xa;/api/v1/claims&#xa;[REST HTTPS]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;fontColor=#1E293B;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="ext_mobile" target="ext_apigw">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="e_mob_s3" value="Загрузка фото&#xa;[HTTPS Presigned URL, v2]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#64748B;strokeWidth=1.5;fontColor=#475569;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="ext_mobile" target="ext_s3">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="370" y="265"/>
+          <mxPoint x="170" y="265"/>
+        </Array>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_gw_api" value="JWT, X-User-ID, Idempotency-Key&#xa;[REST HTTPS, SLA &amp;lt;= 450 мс]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.25;exitY=1;entryX=0.72;entryY=0;strokeColor=#1168BD;strokeWidth=2;fontColor=#0F172A;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="ext_apigw" target="c_api">
+      <mxGeometry x="-0.22" relative="1" as="geometry">
+        <mxPoint as="offset"/>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_api_s3" value="Выдача URL&#xa;[HTTPS, 500 мс, v2]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.12;entryX=1;entryY=0.5;dashed=1;dashPattern=6 4;strokeColor=#64748B;strokeWidth=1.5;fontColor=#475569;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_api" target="ext_s3">
+      <mxGeometry x="0.15" relative="1" as="geometry">
+        <mxPoint as="offset"/>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_api_order" value="DR-02 / DR-04 (DELIVERED, 24 ч)&#xa;[REST, 150 мс, 1 ретрай 30 мс]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.82;entryX=1;entryY=0.28;strokeColor=#334155;strokeWidth=1.5;fontColor=#1E293B;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_api" target="ext_order">
+      <mxGeometry x="-0.25" relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="425" y="467"/>
+          <mxPoint x="425" y="529"/>
+        </Array>
+        <mxPoint as="offset"/>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_work_order" value="Дозапрос VALIDATION (T-02)&#xa;[REST, 500 мс, 3 ретрая 200/600/1800]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.45;entryX=1;entryY=0.72;strokeColor=#334155;strokeWidth=1.5;fontColor=#1E293B;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_workers" target="ext_order">
+      <mxGeometry x="-0.08" relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="435" y="635"/>
+          <mxPoint x="435" y="581"/>
+        </Array>
+        <mxPoint as="offset"/>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_api_db" value="Идемпотентность (ADR-004),&#xa;CREATED, вебхук, решение L2&#xa;[SQL / TCP]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2E6295;strokeWidth=1.5;fontColor=#0F172A;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="boundary_comp" source="c_api" target="c_db">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="e_work_db" value="Чтение задач, резерв бюджета (BR-16),&#xa;статусы и outbox_events [SQL / TCP]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2E6295;strokeWidth=1.5;fontColor=#0F172A;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="boundary_comp" source="c_workers" target="c_db">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="275" y="220"/>
+          <mxPoint x="580" y="220"/>
+        </Array>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_outbox_db" value="Polling раз в 500 мс&#xa;(SKIP LOCKED) [SQL / TCP]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2E6295;strokeWidth=1.5;fontColor=#0F172A;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="boundary_comp" source="c_outbox" target="c_db">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="725" y="225"/>
+          <mxPoint x="725" y="225"/>
+        </Array>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_outbox_push" value="Публикация (acks=all)&#xa;[Kafka Producer]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.25;entryX=0;entryY=0.5;strokeColor=#0F766E;strokeWidth=1.5;fontColor=#0F172A;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_outbox" target="t_push">
+      <mxGeometry x="0.1" relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1415" y="606"/>
+          <mxPoint x="1415" y="395"/>
+        </Array>
+        <mxPoint as="offset"/>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_outbox_esc" value="Публикация (acks=all)&#xa;[Kafka Producer]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.72;entryX=0;entryY=0.5;strokeColor=#0F766E;strokeWidth=1.5;fontColor=#0F172A;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_outbox" target="t_esc">
+      <mxGeometry x="-0.08" relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1445" y="674"/>
+          <mxPoint x="1445" y="530"/>
+        </Array>
+        <mxPoint as="offset"/>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_push_notif" value="Дедуп event_id, .dlq&#xa;[Kafka Consumer]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0F766E;strokeWidth=1.5;fontColor=#0F172A;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="t_push" target="ext_notifications">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="e_notif_cust" value="Push-уведомления о результате заявки и выплате (FR-17) [Push]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;fontColor=#1E293B;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="ext_notifications" target="person_customer">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2125" y="75"/>
+          <mxPoint x="137" y="75"/>
+        </Array>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_esc_crm" value="Дедуп event_id, .dlq&#xa;[Kafka Consumer]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0F766E;strokeWidth=1.5;fontColor=#0F172A;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="t_esc" target="ext_crm">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="e_l2_crm" value="Решение&#xa;[CRM UI]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;fontColor=#1E293B;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="person_l2" target="ext_crm">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="e_crm_api" value="POST /internal/v1/claims/{id}/decision [REST HTTPS, 1 000 мс]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.32;entryY=0;strokeColor=#1168BD;strokeWidth=1.5;fontColor=#0F172A;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="ext_crm" target="c_api">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1930" y="510"/>
+          <mxPoint x="1930" y="245"/>
+          <mxPoint x="611" y="245"/>
+        </Array>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_log_delay" value="Опоздания &amp;gt; 30 мин&#xa;[Kafka Producer, v2]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#64748B;strokeWidth=1.5;fontColor=#475569;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="ext_logistics" target="t_delay">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="e_delay_work" value="Потребляет FL-02 (без Claim и антифрода, BR-27/29) [Kafka Consumer, v2]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#64748B;strokeWidth=1.5;fontColor=#475569;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="t_delay" target="c_workers">
+      <mxGeometry x="-0.45" relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1692" y="855"/>
+          <mxPoint x="775" y="855"/>
+        </Array>
+        <mxPoint as="offset"/>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_work_af" value="POST /internal/v1/scoring&#xa;[REST Sync, 2 000 мс, 0 ретраев, CB]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;fontColor=#1E293B;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_workers" target="ext_antifraud">
+      <mxGeometry x="-0.12" relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="555" y="835"/>
+          <mxPoint x="260" y="835"/>
+        </Array>
+        <mxPoint as="offset"/>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_work_pay" value="POST /v1/refunds (202) и GET 15 мин&#xa;[REST, 1 000 мс, до 4 попыток BR-20]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;fontColor=#1E293B;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_workers" target="ext_payment">
+      <mxGeometry x="0.35" relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="595" y="875"/>
+          <mxPoint x="595" y="875"/>
+        </Array>
+        <mxPoint as="offset"/>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_pay_api" value="POST /webhooks/v1/payments/refund-result&#xa;[HTTPS Webhook, HMAC-SHA256]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.17;exitY=0;entryX=0;entryY=0.58;strokeColor=#1168BD;strokeWidth=1.5;fontColor=#0F172A;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="ext_payment" target="c_api">
+      <mxGeometry x="-0.22" relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="505" y="942"/>
+          <mxPoint x="335" y="942"/>
+          <mxPoint x="335" y="432"/>
+        </Array>
+        <mxPoint as="offset"/>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_work_loyalty" value="Начисление баллов 1:1&#xa;[REST, 500 мс, до 3 сетевых / 4 попыток]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;fontColor=#1E293B;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_workers" target="ext_loyalty">
+      <mxGeometry x="0.28" relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="680" y="885"/>
+          <mxPoint x="922" y="885"/>
+        </Array>
+        <mxPoint as="offset"/>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="e_work_promo" value="Выпуск промокода 10% до 1 000 ₽&#xa;[REST, 500 мс, 3 ретрая, v2 FL-02]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#64748B;strokeWidth=1.5;fontColor=#475569;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_workers" target="ext_promo">
+      <mxGeometry x="-0.25" relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="725" y="820"/>
+          <mxPoint x="1322" y="820"/>
+        </Array>
+        <mxPoint as="offset"/>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="legend_l2" value="" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#CBD5E1;strokeWidth=1;" vertex="1" parent="1">
+      <mxGeometry x="50" y="1120" width="2475" height="90" as="geometry"/>
+    </mxCell>
+    <mxCell id="leg2_title" value="&lt;b&gt;Легенда C4 (Level 2)&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontSize=11;fontColor=#0F172A;" vertex="1" parent="1">
+      <mxGeometry x="70" y="1130" width="160" height="22" as="geometry"/>
+    </mxCell>
+    <mxCell id="leg2_1" value="Актор (Person)" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#08427B;strokeColor=#052E56;fontColor=#FFFFFF;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="70" y="1160" width="145" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="leg2_2" value="Внутренний контейнер / БД (в границе)" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#FFFFFF;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="235" y="1160" width="250" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="leg2_3" value="Топик Apache Kafka (v1)" style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=#0F766E;strokeColor=#115E59;fontColor=#FFFFFF;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="505" y="1160" width="180" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="leg2_4" value="Внешняя система / контейнер (v1)" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#64748B;strokeColor=#475569;fontColor=#FFFFFF;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="705" y="1160" width="225" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="leg2_5" value="Внешняя система / топик (v2: Should / Could)" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;strokeWidth=2;fillColor=#E2E8F0;strokeColor=#64748B;fontColor=#334155;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="950" y="1160" width="275" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="leg2_6" value="Сплошная стрелка — контур v1 (MVP)   |   Пунктирная стрелка — контур v2 (FL-02 / QUALITY_ISSUE)   |   Публикация в Kafka идёт строго через Outbox Relay (ADR-003)" style="text;html=1;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontSize=10;fontColor=#334155;" vertex="1" parent="1">
+      <mxGeometry x="1245" y="1160" width="1080" height="34" as="geometry"/>
+    </mxCell>
+  </root>
+</mxGraphModel>
